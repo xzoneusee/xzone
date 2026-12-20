@@ -37,28 +37,29 @@ fun HomeScreen(accounts: List<Account>, onNew: (Platform) -> Unit, onOpen: (Acco
         item {
             Text("X ZONE BD", style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
-            Text("রেজিস্ট্রেশন সহকারী", style = MaterialTheme.typography.bodyMedium)
+            Text("Instagram অটোমেশন সহকারী", style = MaterialTheme.typography.bodyMedium)
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StatCard("মোট", accounts.size, Modifier.weight(1f))
-                StatCard("সম্পন্ন", accounts.count { it.status == Status.COMPLETED }, Modifier.weight(1f))
-                StatCard("চলমান", accounts.count {
-                    it.status == Status.IN_PROGRESS || it.status == Status.OTP_PENDING
-                }, Modifier.weight(1f))
+                StatCard("সফল", accounts.count { it.status == Status.COMPLETED }, Modifier.weight(1f))
+                StatCard("বাতিল", accounts.count { it.status == Status.FAILED }, Modifier.weight(1f))
             }
         }
         item {
             Text("নতুন অ্যাকাউন্ট শুরু করুন", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { onNew(Platform.INSTAGRAM) }, Modifier.weight(1f)) { Text("Instagram") }
-                Button(onClick = { onNew(Platform.FACEBOOK) }, Modifier.weight(1f)) { Text("Facebook") }
+            Button(
+                onClick = { onNew(Platform.INSTAGRAM) },
+                modifier = Modifier.fillMaxWidth().height(50.dp),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Text("নতুন Instagram অ্যাকাউন্ট তৈরি করুন", fontWeight = FontWeight.Bold)
             }
         }
-        item { Text("সাম্প্রতিক", style = MaterialTheme.typography.titleMedium) }
+        item { Text("সাম্প্রতিক অ্যাকাউন্টসমূহ", style = MaterialTheme.typography.titleMedium) }
         if (accounts.isEmpty()) {
-            item { Text("এখনো কোনো অ্যাকাউন্ট নেই। উপরের বাটন দিয়ে শুরু করুন।") }
+            item { Text("এখনো কোনো অ্যাকাউন্ট নেই। উপরের বাটন দিয়ে শুরু করুন।") }
         } else {
             items(accounts.sortedByDescending { it.createdAt }.take(5), key = { it.id }) {
                 AccountCard(it, onClick = { onOpen(it) })
