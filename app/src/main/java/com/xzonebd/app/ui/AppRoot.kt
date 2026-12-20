@@ -104,6 +104,7 @@ fun AppRoot(vm: MainViewModel) {
                     RegisterScreen(
                         account = acc,
                         onStatus = { vm.setStatus(id, it) },
+                        onUpdateAccount = vm::upsert,
                         onBack = { nav.popBackStack() }
                     )
                 }
