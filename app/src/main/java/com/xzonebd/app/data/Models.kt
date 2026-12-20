@@ -4,16 +4,15 @@ import org.json.JSONObject
 import java.util.UUID
 
 enum class Platform(val label: String, val short: String, val signupUrl: String) {
-    INSTAGRAM("Instagram", "IG", "https://www.instagram.com/accounts/emailsignup/"),
-    FACEBOOK("Facebook", "FB", "https://m.facebook.com/reg/")
+    INSTAGRAM("Instagram", "IG", "https://www.instagram.com/accounts/emailsignup/")
 }
 
 enum class Status(val label: String) {
     DRAFT("খসড়া"),
     IN_PROGRESS("চলমান"),
     OTP_PENDING("OTP অপেক্ষমাণ"),
-    COMPLETED("সম্পন্ন"),
-    FAILED("ব্যর্থ")
+    COMPLETED("সফল (Success)"),
+    FAILED("বাতিল (Failed)")
 }
 
 data class Account(
@@ -48,7 +47,7 @@ data class Account(
     companion object {
         fun fromJson(o: JSONObject) = Account(
             id = o.getString("id"),
-            platform = runCatching { Platform.valueOf(o.optString("platform")) }.getOrDefault(Platform.INSTAGRAM),
+            platform = Platform.INSTAGRAM,
             label = o.optString("label"),
             fullName = o.optString("fullName"),
             email = o.optString("email"),
