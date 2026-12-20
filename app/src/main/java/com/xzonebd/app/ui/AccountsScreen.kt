@@ -1,5 +1,8 @@
 package com.xzonebd.app.ui
 
+import android.content.Context
+import android.content.Intent
+import androidx.core.content.FileProvider
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -7,13 +10,47 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.xzonebd.app.data.Account
 import com.xzonebd.app.data.Platform
+import java.io.File
+import java.io.FileOutputStream
+
+private fun exportAccountsToTxt(context: Context, accounts: List<Account>) {
+    val sb = StringBuilder()
+    sb.append("=== X ZONE BD INSTAGRAM ACCOUNTS EXPORT ===\n\n")
+    accounts.forEach { a ->
+        sb.append("Label: ${a.label}\n")
+        sb.append("Full Name: ${a.fullName}\n")
+        sb.append("Username: ${a.username}\n")
+        sb.append("Email: ${a.email}\n")
+        sb.append("Password: ${a.password}\n")
+        sb.append("BirthDate: ${a.birthDate}\n")
+        sb.append("Status: ${a.status.label}\n")
+        if (a.notes.isNotBlank()) sb.append("Notes / Error: ${a.notes}\n")
+        sb.append("--------------------------------------------------\n")
+    }
+    try {
+        val file = File(context.getExternalFilesDir(null), "xzone_instagram_accounts.txt")
+        FileOutputStream(file).use { it.write(sb.toString().toByteArray(Charsets.UTF_8)) }
+
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(intent, "টেক্সট ফাইল সেভ বা শেয়ার করুন"))
+    } catch (e: Exception) {
+        // Fallback or ignore
+    }
+}
 
 @Composable
 fun AccountsScreen(
@@ -23,27 +60,36 @@ fun AccountsScreen(
     onEdit: (Account) -> Unit,
     onDelete: (Account) -> Unit
 ) {
+    val ctx = LocalContext.current
     var pickPlatform by remember { mutableStateOf(false) }
     var toDelete by remember { mutableStateOf<Account?>(null) }
-    var filter by remember { mutableStateOf<Platform?>(null) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            TopAppBar(
+                title = { Text("সব অ্যাকাউন্ট (${accounts.size})") },
+                actions = {
+                    if (accounts.isNotEmpty()) {
+                        IconButton(onClick = { exportAccountsToTxt(ctx, accounts) }) {
+                            Icon(Icons.Default.Share, "TXT ডাউনলোড")
+                        }
+                    }
+                }
+            )
+        },
         floatingActionButton = {
-            FloatingActionButton(onClick = { pickPlatform = true }) { Icon(Icons.Default.Add, "নতুন") }
+            FloatingActionButton(onClick = { onNew(Platform.INSTAGRAM) }) {
+                Icon(Icons.Default.Add, "নতুন")
+            }
         }
     ) { pad ->
         Column(Modifier.padding(pad)) {
-            Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = filter == null, onClick = { filter = null }, label = { Text("সব") })
-                Platform.values().forEach { p ->
-                    FilterChip(selected = filter == p, onClick = { filter = p }, label = { Text(p.label) })
-                }
-            }
-            val list = accounts.filter { filter == null || it.platform == filter }
-                .sortedByDescending { it.createdAt }
+            val list = accounts.sortedByDescending { it.createdAt }
             if (list.isEmpty()) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("কোনো অ্যাকাউন্ট নেই") }
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("কোনো অ্যাকাউন্ট নেই। নিচে + চাপুন।")
+                }
             } else {
                 LazyColumn(
                     contentPadding = PaddingValues(16.dp),
@@ -53,7 +99,7 @@ fun AccountsScreen(
                         AccountCard(a) {
                             IconButton(onClick = { toDelete = a }) { Icon(Icons.Default.Delete, "মুছুন") }
                             IconButton(onClick = { onEdit(a) }) { Icon(Icons.Default.Edit, "এডিট") }
-                            Button(onClick = { onRegister(a) }) { Text("রেজিস্ট্রেশন") }
+                            Button(onClick = { onRegister(a) }) { Text("শুরু করুন") }
                         }
                     }
                 }
@@ -61,21 +107,6 @@ fun AccountsScreen(
         }
     }
 
-    if (pickPlatform) {
-        AlertDialog(
-            onDismissRequest = { pickPlatform = false },
-            title = { Text("প্ল্যাটফর্ম বাছাই করুন") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Platform.values().forEach { p ->
-                        Button(onClick = { pickPlatform = false; onNew(p) }, Modifier.fillMaxWidth()) { Text(p.label) }
-                    }
-                }
-            },
-            confirmButton = {},
-            dismissButton = { TextButton(onClick = { pickPlatform = false }) { Text("বাতিল") } }
-        )
-    }
     toDelete?.let { a ->
         AlertDialog(
             onDismissRequest = { toDelete = null },
