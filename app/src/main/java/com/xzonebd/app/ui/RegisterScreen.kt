@@ -306,7 +306,8 @@ fun RegisterScreen(
                             ViewGroup.LayoutParams.MATCH_PARENT
                         )
                     }
-                    val wv = WebView(c).apply {
+val wv = WebView(c).apply {
+                        val currentWebView = this
                         layoutParams = FrameLayout.LayoutParams(
                             FrameLayout.LayoutParams.MATCH_PARENT,
                             FrameLayout.LayoutParams.MATCH_PARENT
@@ -340,13 +341,13 @@ fun RegisterScreen(
                         val hasDocStart = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
                         if (hasDocStart) {
                             runCatching {
-                                WebViewCompat.addDocumentStartJavaScript(this, stealthJs, setOf("*"))
+                                WebViewCompat.addDocumentStartJavaScript(currentWebView, stealthJs, setOf("*"))
                             }
                         }
 
                         CookieManager.getInstance().apply {
                             setAcceptCookie(true)
-                            setAcceptThirdPartyCookies(this@apply, true)
+                            setAcceptThirdPartyCookies(currentWebView, true)
                         }
                         webChromeClient = object : WebChromeClient() {
                             override fun onConsoleMessage(m: ConsoleMessage): Boolean {
@@ -368,7 +369,6 @@ fun RegisterScreen(
                             }
                             override fun shouldOverrideUrlLoading(v: WebView?, r: WebResourceRequest?): Boolean {
                                 val u = r?.url?.toString() ?: return false
-                                // http/https ছাড়া intent:// বা instagram:// অ্যাপ-রিডাইরেক্ট ব্লক করা
                                 return !(u.startsWith("http://") || u.startsWith("https://") || u.startsWith("about:"))
                             }
                             override fun onReceivedError(v: WebView?, r: WebResourceRequest?, e: WebResourceError?) {
@@ -383,6 +383,7 @@ fun RegisterScreen(
                             }
                         }
                         loadUrl(account.platform.signupUrl)
+                      }
                     }
                     web = wv
                     container.addView(wv)
