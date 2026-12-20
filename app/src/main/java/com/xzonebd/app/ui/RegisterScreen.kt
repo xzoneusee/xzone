@@ -1,25 +1,24 @@
 package com.xzonebd.app.ui
 
 import android.annotation.SuppressLint
+import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
-import android.webkit.ConsoleMessage
 import android.webkit.CookieManager
-import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
-import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
@@ -28,14 +27,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.webkit.ServiceWorkerControllerCompat
+import androidx.webkit.WebSettingsCompat
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import com.xzonebd.app.data.Account
+import com.xzonebd.app.data.DevicePresets
 import com.xzonebd.app.data.Status
+import com.xzonebd.app.data.TempMailService
+import com.xzonebd.app.web.StealthScript
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
 private fun q(s: String) = JSONObject.quote(s)
 
-/** পেজে থাকা ফর্ম-ফিল্ডগুলোতে তথ্য বসায়। যে ফিল্ড পাওয়া যায় না সেটা বাদ যায়। */
+/** পেজে থাকা ফর্ম-ফিল্ডগুলোতে তথ্য বসায় (Instagram & Facebook উভয় ফরম্যাট)। */
 private fun buildFillJs(a: Account): String {
     val parts = a.fullName.trim().split(Regex("\\s+"))
     val first = parts.firstOrNull().orEmpty()
@@ -49,29 +56,31 @@ private fun buildFillJs(a: Account): String {
       function setVal(el, v){
         if(!el || !v) return 0;
         var proto = el.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
-        Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, v);
+        var desc = Object.getOwnPropertyDescriptor(proto, 'value');
+        if(desc && desc.set) desc.set.call(el, v); else el.value = v;
         el.dispatchEvent(new Event('input', {bubbles:true}));
         el.dispatchEvent(new Event('change', {bubbles:true}));
+        el.dispatchEvent(new Event('blur', {bubbles:true}));
         return 1;
       }
-      function f(names, v){
-        for (var i=0;i<names.length;i++){
-          var e = document.querySelector('[name="'+names[i]+'"]');
+      function f(selectors, v){
+        for (var i=0;i<selectors.length;i++){
+          var e = document.querySelector(selectors[i]);
           if (e) return setVal(e, v);
         }
         return 0;
       }
       var n = 0;
-      n += f(['emailOrPhone','reg_email__'], ${q(a.email)});
-      n += f(['reg_email_confirmation__'], ${q(a.email)});
-      n += f(['fullName'], ${q(a.fullName)});
-      n += f(['username'], ${q(a.username)});
-      n += f(['password','reg_passwd__'], ${q(a.password)});
-      n += f(['firstname'], ${q(first)});
-      n += f(['lastname'], ${q(last)});
-      n += f(['birthday_day'], ${q(d)});
-      n += f(['birthday_month'], ${q(m)});
-      n += f(['birthday_year'], ${q(y)});
+      n += f(['[name="emailOrPhone"]', '[name="reg_email__"]', 'input[type="email"]', 'input[autocomplete="email"]'], ${q(a.email)});
+      n += f(['[name="reg_email_confirmation__"]'], ${q(a.email)});
+      n += f(['[name="fullName"]', 'input[autocomplete="name"]'], ${q(a.fullName)});
+      n += f(['[name="username"]', 'input[autocomplete="username"]'], ${q(a.username)});
+      n += f(['[name="password"]', '[name="reg_passwd__"]', 'input[type="password"]'], ${q(a.password)});
+      n += f(['[name="firstname"]', 'input[autocomplete="given-name"]'], ${q(first)});
+      n += f(['[name="lastname"]', 'input[autocomplete="family-name"]'], ${q(last)});
+      n += f(['[name="birthday_day"]', 'select[title*="Day"]'], ${q(d)});
+      n += f(['[name="birthday_month"]', 'select[title*="Month"]'], ${q(m)});
+      n += f(['[name="birthday_year"]', 'select[title*="Year"]'], ${q(y)});
       return n;
     })();
     """.trimIndent()
@@ -79,12 +88,23 @@ private fun buildFillJs(a: Account): String {
 
 private fun buildOtpJs(code: String): String = """
     (function(){
-      var names = ['email_confirmation_code','confirmationCode','code','confirmation_code'];
-      for (var i=0;i<names.length;i++){
-        var e = document.querySelector('[name="'+names[i]+'"]');
-        if (e){
-          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e, ${q(code)});
+      var selectors = [
+        '[name="email_confirmation_code"]',
+        '[name="confirmationCode"]',
+        '[name="code"]',
+        '[name="confirmation_code"]',
+        'input[autocomplete="one-time-code"]',
+        'input[inputmode="numeric"]',
+        'input[type="tel"]',
+        'input[maxlength="6"]'
+      ];
+      for (var i=0;i<selectors.length;i++){
+        var e = document.querySelector(selectors[i]);
+        if (e && !e.disabled){
+          var desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');
+          if(desc && desc.set) desc.set.call(e, ${q(code)}); else e.value = ${q(code)};
           e.dispatchEvent(new Event('input',{bubbles:true}));
+          e.dispatchEvent(new Event('change',{bubbles:true}));
           return 1;
         }
       }
@@ -92,17 +112,100 @@ private fun buildOtpJs(code: String): String = """
     })();
 """.trimIndent()
 
-@SuppressLint("SetJavaScriptEnabled")
+@SuppressLint("SetJavaScriptEnabled", "RequiresFeature")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RegisterScreen(account: Account, onStatus: (Status) -> Unit, onBack: () -> Unit) {
+fun RegisterScreen(
+    account: Account,
+    onStatus: (Status) -> Unit,
+    onUpdateAccount: (Account) -> Unit,
+    onBack: () -> Unit
+) {
     val ctx = LocalContext.current
+    val dev = remember(account.deviceId) { DevicePresets.byId(account.deviceId) }
+    val stealthJs = remember(account.deviceId, account.canvasSeed) {
+        StealthScript.build(dev, account.canvasSeed)
+    }
+
     var web by remember { mutableStateOf<WebView?>(null) }
     var loading by remember { mutableStateOf(true) }
     var diag by remember { mutableStateOf("") }
-    val wvVersion = remember { runCatching { WebView.getCurrentWebViewPackage()?.versionName }.getOrNull() ?: "অজানা" }
+    var detectedOtp by remember { mutableStateOf<String?>(null) }
+    var mailInfo by remember {
+        mutableStateOf(
+            if (account.mailProvider.isNotBlank()) "টেম্প ইনবক্স চালু (${account.mailProvider})" else "কাস্টম ইমেইল"
+        )
+    }
+    var checkingOtp by remember { mutableStateOf(false) }
+
     val snack = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val latestAccount by rememberUpdatedState(account)
+
+    fun copyToClipboard(text: String) {
+        val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(ClipData.newPlainText("OTP", text))
+    }
+
+    fun applyOtpToPage(code: String, showFeedback: Boolean) {
+        copyToClipboard(code)
+        web?.evaluateJavascript(buildOtpJs(code)) { r ->
+            if (showFeedback) {
+                scope.launch {
+                    snack.showSnackbar(
+                        if (r == "1") "OTP ($code) অটো-বসানো হয়েছে!"
+                        else "OTP পাওয়া গেছে ($code) ও কপি হয়েছে; কোড বক্সে পেস্ট করুন।"
+                    )
+                }
+            }
+        }
+    }
+
+    suspend fun checkInboxOnce(manual: Boolean) {
+        if (latestAccount.mailProvider.isBlank() || checkingOtp) return
+        checkingOtp = true
+        val res = TempMailService.fetchLatestOtp(latestAccount)
+        checkingOtp = false
+
+        res.updatedToken?.let { newTok ->
+            if (newTok.isNotBlank() && newTok != latestAccount.mailToken) {
+                onUpdateAccount(latestAccount.copy(mailToken = newTok))
+            }
+        }
+
+        if (res.code != null) {
+            val isNew = detectedOtp != res.code
+            detectedOtp = res.code
+            mailInfo = "OTP পাওয়া গেছে: ${res.code}"
+            if (latestAccount.status == Status.IN_PROGRESS || latestAccount.status == Status.DRAFT) {
+                onStatus(Status.OTP_PENDING)
+            }
+            if (isNew || manual) {
+                applyOtpToPage(res.code, showFeedback = true)
+            }
+        } else if (res.error != null) {
+            if (manual) {
+                scope.launch { snack.showSnackbar(res.error) }
+            }
+            mailInfo = res.error
+        } else {
+            mailInfo = if (res.subject.isNotBlank()) "সর্বশেষ মেইল: ${res.subject.take(40)}" else "ইনবক্স অপেক্ষমাণ..."
+            if (manual) {
+                scope.launch { snack.showSnackbar("এখনো কোনো OTP কোড আসেনি") }
+            }
+        }
+    }
+
+    // টেম্প-মেইল থাকলে ব্যাকগ্রাউন্ডে প্রতি ৫ সেকেন্ডে অটোমেটিক OTP চেক করা
+    LaunchedEffect(account.id, account.email, account.mailProvider) {
+        if (account.mailProvider.isBlank()) return@LaunchedEffect
+        while (true) {
+            delay(5000)
+            if (detectedOtp == null) {
+                checkInboxOnce(manual = false)
+            }
+        }
+    }
 
     BackHandler { if (web?.canGoBack() == true) web?.goBack() else onBack() }
     DisposableEffect(Unit) { onDispose { web?.destroy() } }
@@ -110,7 +213,7 @@ fun RegisterScreen(account: Account, onStatus: (Status) -> Unit, onBack: () -> U
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("${account.platform.label} রেজিস্ট্রেশন") },
+                title = { Text("${account.platform.label} • ${dev.model}") },
                 navigationIcon = {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "পিছনে") }
                 },
@@ -133,88 +236,114 @@ fun RegisterScreen(account: Account, onStatus: (Status) -> Unit, onBack: () -> U
                         settings.loadWithOverviewMode = true
                         settings.javaScriptCanOpenWindowsAutomatically = true
                         settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-                        // সাধারণ মোবাইল Chrome-এর পরিচয় ব্যবহার (WebView চিহ্ন বাদ)
-                        settings.userAgentString =
-                            "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 " +
-                            "(KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
+                        settings.userAgentString = dev.userAgent
+
+                        // WebView-এর X-Requested-With হেডার বন্ধ করা
+                        if (WebViewFeature.isFeatureSupported(WebViewFeature.REQUESTED_WITH_HEADER_ALLOW_LIST)) {
+                            runCatching {
+                                WebSettingsCompat.setRequestedWithHeaderOriginAllowList(settings, emptySet())
+                                ServiceWorkerControllerCompat.getInstance()
+                                    .serviceWorkerWebSettings
+                                    .setRequestedWithHeaderOriginAllowList(emptySet())
+                            }
+                        }
+
+                        // পেজের কোনো স্ক্রিপ্ট চলার আগেই Chrome প্রোফাইল ইনজেক্ট করা
+                        val hasDocStart = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
+                        if (hasDocStart) {
+                            runCatching {
+                                WebViewCompat.addDocumentStartJavaScript(wv, stealthJs, setOf("*"))
+                            }
+                        }
+
                         CookieManager.getInstance().apply {
                             setAcceptCookie(true)
                             setAcceptThirdPartyCookies(wv, true)
                         }
-                        webChromeClient = object : WebChromeClient() {
-                            override fun onConsoleMessage(m: ConsoleMessage): Boolean {
-                                if (m.messageLevel() == ConsoleMessage.MessageLevel.ERROR)
-                                    diag = "JS এরর: " + m.message().take(140)
-                                return true
-                            }
-                        }
+                        webChromeClient = WebChromeClient()
                         webViewClient = object : WebViewClient() {
-                            override fun onPageStarted(v: WebView?, url: String?, f: Bitmap?) { loading = true }
-                            override fun onPageFinished(v: WebView?, url: String?) { loading = false }
+                            override fun onPageStarted(v: WebView?, url: String?, f: Bitmap?) {
+                                loading = true
+                                if (!hasDocStart) v?.evaluateJavascript(stealthJs, null)
+                            }
+                            override fun onPageFinished(v: WebView?, url: String?) {
+                                loading = false
+                                v?.evaluateJavascript(stealthJs, null)
+                            }
                             override fun onReceivedError(v: WebView?, r: WebResourceRequest?, e: WebResourceError?) {
                                 if (r?.isForMainFrame == true) diag = "লোড এরর: ${e?.description} (${e?.errorCode})"
                             }
                             override fun onReceivedHttpError(v: WebView?, r: WebResourceRequest?, e: WebResourceResponse?) {
                                 if (r?.isForMainFrame == true) diag = "HTTP এরর: ${e?.statusCode}"
                             }
-                            override fun onRenderProcessGone(v: WebView?, d: RenderProcessGoneDetail?): Boolean {
-                                diag = "WebView রেন্ডারার বন্ধ হয়েছে (ক্র্যাশ/মেমরি)"
-                                return true
-                            }
                         }
-                        loadUrl(account.platform.signupUrl)
+                        loadUrl(account.platform.signupUrl, mapOf("X-Requested-With" to ""))
                         web = this
                     }
                 }
             )
             Surface(tonalElevation = 3.dp) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = {
-                            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(account.platform.signupUrl)))
-                        }) { Text("ব্রাউজারে") }
                         Button(
                             onClick = {
                                 web?.evaluateJavascript(buildFillJs(account)) { r ->
                                     val n = r?.toIntOrNull() ?: 0
                                     scope.launch {
                                         snack.showSnackbar(
-                                            if (n > 0) "$n টি ফিল্ড পূরণ হয়েছে। বাকি ধাপ নিজে সম্পন্ন করুন।"
-                                            else "এই পেজে কোনো ফিল্ড পাওয়া যায়নি। পেজ লোড হলে আবার চেষ্টা করুন।"
+                                            if (n > 0) "$n টি ফিল্ড পূরণ হয়েছে।"
+                                            else "এই পেজে ফিল্ড পাওয়া যায়নি। পেজ লোড হলে আবার চেষ্টা করুন।"
                                         )
                                     }
                                 }
                             },
                             Modifier.weight(1f)
                         ) { Text("অটো-ফিল") }
+
                         OutlinedButton(
                             onClick = {
-                                val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                val raw = cm.primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
-                                val code = Regex("\\d{4,8}").find(raw)?.value
-                                if (code == null) {
-                                    scope.launch { snack.showSnackbar("ক্লিপবোর্ডে OTP কোড পাওয়া যায়নি। ইমেইল থেকে কোডটি কপি করুন।") }
+                                val known = detectedOtp
+                                if (known != null) {
+                                    applyOtpToPage(known, showFeedback = true)
+                                } else if (account.mailProvider.isNotBlank()) {
+                                    scope.launch { checkInboxOnce(manual = true) }
                                 } else {
-                                    web?.evaluateJavascript(buildOtpJs(code)) { r ->
-                                        scope.launch {
-                                            snack.showSnackbar(if (r == "1") "OTP বসানো হয়েছে" else "OTP ঘর পাওয়া যায়নি")
-                                        }
+                                    val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    val raw = cm.primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
+                                    val code = Regex("\\d{4,8}").find(raw)?.value
+                                    if (code == null) {
+                                        scope.launch { snack.showSnackbar("ক্লিপবোর্ডে OTP পাওয়া যায়নি।") }
+                                    } else {
+                                        applyOtpToPage(code, showFeedback = true)
                                     }
                                 }
                             },
                             Modifier.weight(1f)
-                        ) { Text("OTP পেস্ট") }
+                        ) {
+                            Text(
+                                when {
+                                    detectedOtp != null -> "OTP ($detectedOtp)"
+                                    checkingOtp -> "চেক হচ্ছে..."
+                                    account.mailProvider.isNotBlank() -> "OTP আনুন"
+                                    else -> "OTP পেস্ট"
+                                }
+                            )
+                        }
+
+                        OutlinedButton(onClick = {
+                            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(account.platform.signupUrl)))
+                        }) { Text("ব্রাউজার") }
                     }
+
                     Text(
-                        "WebView: $wvVersion" + if (diag.isNotEmpty()) "\n$diag" else "",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.error
+                        "${account.email}  •  $mailInfo",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (detectedOtp != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    OutlinedButton(onClick = { diag = ""; web?.loadUrl("https://example.com") }) { Text("WebView টেস্ট (example.com)") }
-                    Text(
-                        "OTP আপনার ইমেইল/ফোনে আসবে। কোড কপি করে 'OTP পেস্ট' চাপুন, তারপর নিজে Confirm করুন।",
-                        style = MaterialTheme.typography.bodySmall
-                    )
+                    if (diag.isNotEmpty()) {
+                        Text(diag, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                    }
+
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(Status.IN_PROGRESS, Status.OTP_PENDING, Status.COMPLETED, Status.FAILED).forEach { s ->
                             FilterChip(selected = account.status == s, onClick = { onStatus(s) }, label = { Text(s.label) })
