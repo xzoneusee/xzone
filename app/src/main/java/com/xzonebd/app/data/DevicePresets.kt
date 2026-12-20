@@ -19,9 +19,18 @@ data class DeviceProfile(
     val tz: String = "Asia/Dhaka",
     val tzOffsetMin: Int = -360
 ) {
-    val chromeMajor: String get() = chromeVersion.substringBefore(".")
+    fun resolveChromeVersion(actualWebViewVersion: String?): String {
+        val clean = actualWebViewVersion?.trim().orEmpty()
+        return if (Regex("^\\d+\\.\\d+\\.\\d+\\.\\d+$").matches(clean)) clean else chromeVersion
+    }
+
+    fun userAgentWith(actualWebViewVersion: String?): String {
+        val cv = resolveChromeVersion(actualWebViewVersion)
+        return "Mozilla/5.0 (Linux; Android $androidVersion; $model) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/$cv Mobile Safari/537.36"
+    }
+
     val userAgent: String
-        get() = "Mozilla/5.0 (Linux; Android $androidVersion; $model) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/$chromeVersion Mobile Safari/537.36"
+        get() = userAgentWith(null)
 }
 
 object DevicePresets {
