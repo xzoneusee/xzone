@@ -33,7 +33,7 @@ object ProfileGenerator {
         return "$f $l"
     }
 
-    /** Instagram-এর জন্য বড় ও ইউনিক ইউজারনেম (১৪–২২ অক্ষর) তৈরি করে। */
+    /** Instagram-এর জন্য বড় ও ইউনিক ইউজারনেম (১৪–২৪ অক্ষর) তৈরি করে। */
     fun randomUsername(fullName: String = randomFullName()): String {
         val parts = fullName.lowercase(Locale.US)
             .replace(Regex("[^a-z\\s]"), "")
@@ -47,12 +47,14 @@ object ProfileGenerator {
         val num = 100 + rng.nextInt(8999)
         val sep1 = if (rng.nextBoolean()) "_" else "."
         val sep2 = if (sep1 == "_") "." else "_"
+        val twoDigits = 10 + rng.nextInt(90)
+        val letter = ('a'..'z').random()
 
         val candidates = listOf(
             "$p1$sep1$p2$sep2$tag$num",
-            "${p1}${p2}$sep1$tag${rng.nextInt(10, 99)}${('a'..'z').random()}",
+            "${p1}${p2}$sep1$tag$twoDigits$letter",
             "$tag$sep1$p1$sep2$p2$num",
-            "$p1$sep1$tag$sep2$p2${10 + rng.nextInt(89)}"
+            "$p1$sep1$tag$sep2$p2$twoDigits"
         )
 
         val picked = candidates[rng.nextInt(candidates.size)]
