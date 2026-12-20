@@ -3,7 +3,12 @@ package com.xzonebd.app.ui
 import android.annotation.SuppressLint
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
+import android.net.Uri
+import android.webkit.CookieManager
+import android.webkit.WebChromeClient
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
@@ -113,8 +118,23 @@ fun RegisterScreen(account: Account, onStatus: (Status) -> Unit, onBack: () -> U
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 factory = { c ->
                     WebView(c).apply {
+                        val wv = this
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
+                        settings.databaseEnabled = true
+                        settings.useWideViewPort = true
+                        settings.loadWithOverviewMode = true
+                        settings.javaScriptCanOpenWindowsAutomatically = true
+                        settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                        // সাধারণ মোবাইল Chrome-এর পরিচয় ব্যবহার (WebView চিহ্ন বাদ)
+                        settings.userAgentString =
+                            "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 " +
+                            "(KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
+                        CookieManager.getInstance().apply {
+                            setAcceptCookie(true)
+                            setAcceptThirdPartyCookies(wv, true)
+                        }
+                        webChromeClient = WebChromeClient()
                         webViewClient = object : WebViewClient() {
                             override fun onPageStarted(v: WebView?, url: String?, f: Bitmap?) { loading = true }
                             override fun onPageFinished(v: WebView?, url: String?) { loading = false }
@@ -127,6 +147,9 @@ fun RegisterScreen(account: Account, onStatus: (Status) -> Unit, onBack: () -> U
             Surface(tonalElevation = 3.dp) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = {
+                            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(account.platform.signupUrl)))
+                        }) { Text("ব্রাউজারে") }
                         Button(
                             onClick = {
                                 web?.evaluateJavascript(buildFillJs(account)) { r ->
