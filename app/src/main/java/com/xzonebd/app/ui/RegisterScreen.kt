@@ -47,9 +47,6 @@ import org.json.JSONObject
 
 private fun q(s: String) = JSONObject.quote(s)
 
-/**
- * মানুষের মতো একটা একটা অক্ষর করে ধাপে ধাপে টাইপ করে ফর্ম পূরণ করে।
- */
 private fun buildHumanFillJs(a: Account): String {
     val parts = a.fullName.trim().split(Regex("\\s+"))
     val first = parts.firstOrNull().orEmpty()
@@ -263,7 +260,6 @@ fun RegisterScreen(
         }
     }
 
-    // ইউজার "OTP আনুন" চাপার পরই প্রতি ৫ সেকেন্ডে ইনবক্স চেক করবে
     LaunchedEffect(shouldPollOtp, account.id) {
         if (!shouldPollOtp || account.mailProvider.isBlank()) return@LaunchedEffect
         while (shouldPollOtp && detectedOtp == null) {
@@ -296,7 +292,6 @@ fun RegisterScreen(
         Column(Modifier.padding(pad).fillMaxSize()) {
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
 
-            // FrameLayout + MATCH_PARENT দিলে Compose-এ WebView সাদা/কলাপ্স হয় না
             AndroidView(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 factory = { c ->
@@ -306,7 +301,7 @@ fun RegisterScreen(
                             ViewGroup.LayoutParams.MATCH_PARENT
                         )
                     }
-val wv = WebView(c).apply {
+                    val wv = WebView(c).apply {
                         val currentWebView = this
                         layoutParams = FrameLayout.LayoutParams(
                             FrameLayout.LayoutParams.MATCH_PARENT,
@@ -383,7 +378,6 @@ val wv = WebView(c).apply {
                             }
                         }
                         loadUrl(account.platform.signupUrl)
-                      }
                     }
                     web = wv
                     container.addView(wv)
