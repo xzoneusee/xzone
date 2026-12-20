@@ -6,7 +6,12 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
+import android.webkit.ConsoleMessage
 import android.webkit.CookieManager
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -94,6 +99,8 @@ fun RegisterScreen(account: Account, onStatus: (Status) -> Unit, onBack: () -> U
     val ctx = LocalContext.current
     var web by remember { mutableStateOf<WebView?>(null) }
     var loading by remember { mutableStateOf(true) }
+    var diag by remember { mutableStateOf("") }
+    val wvVersion = remember { runCatching { WebView.getCurrentWebViewPackage()?.versionName }.getOrNull() ?: "অজানা" }
     val snack = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
@@ -134,10 +141,26 @@ fun RegisterScreen(account: Account, onStatus: (Status) -> Unit, onBack: () -> U
                             setAcceptCookie(true)
                             setAcceptThirdPartyCookies(wv, true)
                         }
-                        webChromeClient = WebChromeClient()
+                        webChromeClient = object : WebChromeClient() {
+                            override fun onConsoleMessage(m: ConsoleMessage): Boolean {
+                                if (m.messageLevel() == ConsoleMessage.MessageLevel.ERROR)
+                                    diag = "JS এরর: " + m.message().take(140)
+                                return true
+                            }
+                        }
                         webViewClient = object : WebViewClient() {
                             override fun onPageStarted(v: WebView?, url: String?, f: Bitmap?) { loading = true }
                             override fun onPageFinished(v: WebView?, url: String?) { loading = false }
+                            override fun onReceivedError(v: WebView?, r: WebResourceRequest?, e: WebResourceError?) {
+                                if (r?.isForMainFrame == true) diag = "লোড এরর: ${e?.description} (${e?.errorCode})"
+                            }
+                            override fun onReceivedHttpError(v: WebView?, r: WebResourceRequest?, e: WebResourceResponse?) {
+                                if (r?.isForMainFrame == true) diag = "HTTP এরর: ${e?.statusCode}"
+                            }
+                            override fun onRenderProcessGone(v: WebView?, d: RenderProcessGoneDetail?): Boolean {
+                                diag = "WebView রেন্ডারার বন্ধ হয়েছে (ক্র্যাশ/মেমরি)"
+                                return true
+                            }
                         }
                         loadUrl(account.platform.signupUrl)
                         web = this
@@ -182,6 +205,12 @@ fun RegisterScreen(account: Account, onStatus: (Status) -> Unit, onBack: () -> U
                             Modifier.weight(1f)
                         ) { Text("OTP পেস্ট") }
                     }
+                    Text(
+                        "WebView: $wvVersion" + if (diag.isNotEmpty()) "\n$diag" else "",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                    OutlinedButton(onClick = { diag = ""; web?.loadUrl("https://example.com") }) { Text("WebView টেস্ট (example.com)") }
                     Text(
                         "OTP আপনার ইমেইল/ফোনে আসবে। কোড কপি করে 'OTP পেস্ট' চাপুন, তারপর নিজে Confirm করুন।",
                         style = MaterialTheme.typography.bodySmall
