@@ -48,10 +48,11 @@ private fun exportAccountsToTxt(context: Context, accounts: List<Account>) {
         }
         context.startActivity(Intent.createChooser(intent, "টেক্সট ফাইল সেভ বা শেয়ার করুন"))
     } catch (e: Exception) {
-        // Fallback or ignore
+        // Fallback
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AccountsScreen(
     accounts: List<Account>,
@@ -61,7 +62,7 @@ fun AccountsScreen(
     onDelete: (Account) -> Unit
 ) {
     val ctx = LocalContext.current
-    var toDelete by remember { mutableState<Account?>(null) }
+    var toDelete by remember { mutableStateOf<Account?>(null) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
