@@ -69,7 +69,6 @@ fun EditScreen(existing: Account?, platform: Platform, onSave: (Account) -> Unit
         }
     }
 
-    // নতুন অ্যাকাউন্ট হলে এবং ইমেইল খালি থাকলে অটোমেটিক টেম্প মেইল আনা
     LaunchedEffect(existing?.id) {
         if (existing == null && email.isBlank()) {
             fetchTempMail()
@@ -121,7 +120,6 @@ fun EditScreen(existing: Account?, platform: Platform, onSave: (Account) -> Unit
                 label = { Text("পুরো নাম") }, singleLine = true
             )
 
-            // ইমেইল ও টেম্প মেইল সেকশন
             OutlinedTextField(
                 email,
                 { v ->
@@ -137,9 +135,7 @@ fun EditScreen(existing: Account?, platform: Platform, onSave: (Account) -> Unit
                 },
                 Modifier.fillMaxWidth(),
                 label = {
-                    Text(
-                        if (mailProvider.isNotBlank()) "ইমেইল (টেম্প: $mailProvider)" else "ইমেইল (অটো বা কাস্টম)"
-                    )
+                    Text(if (mailProvider.isNotBlank()) "ইমেইল (টেম্প: $mailProvider)" else "ইমেইল (অটো বা কাস্টম)")
                 },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
@@ -149,34 +145,23 @@ fun EditScreen(existing: Account?, platform: Platform, onSave: (Account) -> Unit
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Button(
-                    onClick = { fetchTempMail() },
-                    enabled = !mailLoading
-                ) {
+                Button(onClick = { fetchTempMail() }, enabled = !mailLoading) {
                     Text(if (mailLoading) "আনা হচ্ছে..." else "নতুন টেম্প মেইল")
                 }
                 MailProvider.values().forEach { p ->
-                    OutlinedButton(
-                        onClick = { fetchTempMail(p) },
-                        enabled = !mailLoading
-                    ) { Text(p.label) }
+                    OutlinedButton(onClick = { fetchTempMail(p) }, enabled = !mailLoading) { Text(p.label) }
                 }
             }
-            mailMsg?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-            }
+            mailMsg?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
 
-            // ইউজারনেম + র‍্যান্ডম ইউজারনেম বাটন
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 OutlinedTextField(
-                    username, { username = it.trim() },
-                    Modifier.weight(1f),
-                    label = { Text("ইউজারনেম (বড় ও ইউনিক)") },
-                    singleLine = true
+                    username, { username = it.trim() }, Modifier.weight(1f),
+                    label = { Text("ইউজারনেম (বড় ও ইউনিক)") }, singleLine = true
                 )
                 OutlinedButton(onClick = {
                     username = ProfileGenerator.randomUsername(fullName.ifBlank { ProfileGenerator.randomFullName() })
