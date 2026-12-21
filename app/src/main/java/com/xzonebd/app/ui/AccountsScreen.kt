@@ -61,22 +61,25 @@ fun AccountsScreen(
     onDelete: (Account) -> Unit
 ) {
     val ctx = LocalContext.current
-    var pickPlatform by remember { mutableStateOf(false) }
-    var toDelete by remember { mutableStateOf<Account?>(null) }
+    var toDelete by remember { mutableState<Account?>(null) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            TopAppBar(
-                title = { Text("সব অ্যাকাউন্ট (${accounts.size})") },
-                actions = {
-                    if (accounts.isNotEmpty()) {
-                        IconButton(onClick = { exportAccountsToTxt(ctx, accounts) }) {
-                            Icon(Icons.Default.Share, "TXT ডাউনলোড")
+        bottomBar = {
+            if (accounts.isNotEmpty()) {
+                Surface(tonalElevation = 3.dp) {
+                    Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                        Button(
+                            onClick = { exportAccountsToTxt(ctx, accounts) },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Default.Share, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("TXT ফাইল ডাউনলোড/শেয়ার করুন")
                         }
                     }
                 }
-            )
+            }
         },
         floatingActionButton = {
             FloatingActionButton(onClick = { onNew(Platform.INSTAGRAM) }) {
