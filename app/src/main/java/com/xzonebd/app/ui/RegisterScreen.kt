@@ -47,9 +47,6 @@ import org.json.JSONObject
 
 private fun q(s: String) = JSONObject.quote(s)
 
-/**
- * ইনস্টাগ্রামের ফর্ম পূরণ এবং স্বয়ংক্রিয়ভাবে Next/Sign up বাটনে ক্লিক করার স্ক্রিপ্ট
- */
 private fun buildAutoPilotJs(a: Account): String {
     val parts = a.fullName.trim().split(Regex("\\s+"))
     val first = parts.firstOrNull().orEmpty()
@@ -75,7 +72,6 @@ private fun buildAutoPilotJs(a: Account): String {
         return null;
       }
 
-      // ১. ইমেল ট্যাব সিলেক্ট করা (যদি ফোন নম্বর ট্যাব থাকে)
       var tabs = document.querySelectorAll('button, span, a');
       for(var t=0; t<tabs.length; t++){
         if(tabs[t].innerText && tabs[t].innerText.toLowerCase().includes('email')){
@@ -84,7 +80,6 @@ private fun buildAutoPilotJs(a: Account): String {
         }
       }
 
-      // ২. ফিল্ডগুলোতে ডেটা বসানো
       function setNative(el, v){
         var proto = el.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
         var desc = Object.getOwnPropertyDescriptor(proto, 'value');
@@ -115,7 +110,6 @@ private fun buildAutoPilotJs(a: Account): String {
         filled = true;
       }
 
-      // জন্মতারিখ
       var dEl = findEl(['[name="birthday_day"]','select[title*="Day"]']);
       var mEl = findEl(['[name="birthday_month"]','select[title*="Month"]']);
       var yEl = findEl(['[name="birthday_year"]','select[title*="Year"]']);
@@ -126,12 +120,10 @@ private fun buildAutoPilotJs(a: Account): String {
         filled = true;
       }
 
-      // ৩. যদি ফিল্ড ফিলাপ হয়ে থাকে বা পেজে থেকে থাকে, তবে অটো Next/Continue বাটনে ক্লিক করা
       var buttons = document.querySelectorAll('button[type="submit"], button, div[role="button"]');
       for(var b=0; b<buttons.length; b++){
         var txt = (buttons[b].innerText || '').toLowerCase();
         if((txt.includes('next') || txt.includes('sign up') || txt.includes('continue') || txt.includes('পরবর্তী') || txt.includes('নিবন্ধন')) && isVisible(buttons[b])){
-          // একটু ডিলে করে ক্লিক করবে যাতে ইউজার দেখতে পায়
           setTimeout(function(btn){ btn.click(); }, 800, buttons[b]);
           break;
         }
@@ -209,13 +201,12 @@ fun RegisterScreen(
         }
     }
 
-    // ৯০ সেকেন্ডের কাউন্টডাউন ও অটো-OTP চেকিং লজিক
     LaunchedEffect(account.id) {
-        if (account.mailProvider.isBlank()) return$LaunchedEffect
+        if (account.mailProvider.isBlank()) return@LaunchedEffect
         onStatus(Status.IN_PROGRESS)
-        
+
         val startTime = System.currentTimeMillis()
-        val timeoutMs = 90000L // ৯০ সেকেন্ড
+        val timeoutMs = 90000L
 
         while (System.currentTimeMillis() - startTime < timeoutMs) {
             val res = TempMailService.fetchLatestOtp(latestAccount)
@@ -231,15 +222,14 @@ fun RegisterScreen(
                 onStatus(Status.COMPLETED)
                 onUpdateAccount(latestAccount.copy(status = Status.COMPLETED, notes = "Success: OTP received"))
                 applyOtpToPage(res.code)
-                return$LaunchedEffect
+                return@LaunchedEffect
             } else {
                 val leftSec = (timeoutMs - (System.currentTimeMillis() - startTime)) / 1000
                 mailInfo = "OTP এর জন্য অপেক্ষা করা হচ্ছে... (${leftSec}সে বাকি)"
             }
-            delay(4000) // প্রতি ৪ সেকেন্ড পর পর চেক করবে
+            delay(4000)
         }
 
-        // ৯০ সেকেন্ড পার হয়ে গেলে টাইমআউট / ফেইল
         if (detectedOtp == null && latestAccount.status != Status.COMPLETED) {
             onStatus(Status.FAILED)
             onUpdateAccount(latestAccount.copy(status = Status.FAILED, notes = "Failed: OTP timeout (90s)"))
@@ -248,7 +238,6 @@ fun RegisterScreen(
         }
     }
 
-    // পেজ লোড হওয়ার সাথে সাথে অটো-পাইলট (অটো-ফিল ও নেক্সট ক্লিক) রান করা
     LaunchedEffect(web) {
         if (web != null) {
             while (true) {
@@ -266,7 +255,7 @@ fun RegisterScreen(
             TopAppBar(
                 title = { Text("অটোমেশন • ${dev.model}") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "পিчне") }
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "পিছনে") }
                 },
                 actions = {
                     IconButton(onClick = { diag = ""; web?.reload() }) {
@@ -369,11 +358,27 @@ fun RegisterScreen(
                         color = if (account.status == Status.COMPLETED) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     if (diag.isNotEmpty()) {
-                        Text(diag, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                        Text(
+                            "$diag (WV: ${wvVersion ?: "অজানা"})",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
                     }
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(Status.IN_PROGRESS, Status.OTP_PENDING, Status.COMPLETED, Status.FAILED).forEach { s ->
-                            FilterChip(selected = account.status == s, onClick = { onStatus(s) }, label = { Text(s.label) })
+                    Row(
+                        Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf(
+                            Status.IN_PROGRESS,
+                            Status.OTP_PENDING,
+                            Status.COMPLETED,
+                            Status.FAILED
+                        ).forEach { s ->
+                            FilterChip(
+                                selected = account.status == s,
+                                onClick = { onStatus(s) },
+                                label = { Text(s.label) }
+                            )
                         }
                     }
                 }
