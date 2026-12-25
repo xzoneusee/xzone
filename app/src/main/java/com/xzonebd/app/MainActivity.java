@@ -82,13 +82,26 @@ public class MainActivity extends Activity {
     private void fill() {
         String name = NAMES[random.nextInt(NAMES.length)];
         String user = "xzonebd." + (1000 + random.nextInt(9000));
-        String call = fillJs + "(" + JSONObject.quote(name) + "," + JSONObject.quote(user) + ")";
+        String call = fillJs + "(" + JSONObject.quote(name) + "," + JSONObject.quote(user) + ","
+            + JSONObject.quote(copiedEmail()) + ")";
         web.evaluateJavascript(call, result -> {
             if ("0".equals(result)) {
                 Toast.makeText(this, "নাম বা username-এর ঘর পাওয়া যায়নি",
                     Toast.LENGTH_SHORT).show();
             }
         });
+    }
+
+    // কপি করা লেখায় ইমেইল থাকলে সেটা ফেরত দেয়
+    private String copiedEmail() {
+        android.content.ClipboardManager cm =
+            (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+        android.content.ClipData clip = cm.getPrimaryClip();
+        if (clip == null || clip.getItemCount() == 0) return "";
+        CharSequence text = clip.getItemAt(0).coerceToText(this);
+        if (text == null) return "";
+        java.util.regex.Matcher m = android.util.Patterns.EMAIL_ADDRESS.matcher(text);
+        return m.find() ? m.group() : "";
     }
 
     private void clearAll() {
