@@ -80,7 +80,7 @@ public class MainActivity extends Activity {
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
 
         TextView pencil = new TextView(this);
-        pencil.setText("✏️");
+        pencil.setText("🪀");
         pencil.setTextSize(24);
         pencil.setGravity(Gravity.CENTER);
         GradientDrawable bg = new GradientDrawable();
@@ -99,7 +99,6 @@ public class MainActivity extends Activity {
         setContentView(root);
         web.loadUrl(HOME);
 
-        // ব্যাকগ্রাউন্ডে ২ সেকেন্ড পর পর সাকসেস চেক চালু রাখা
         checkHandler = new Handler(Looper.getMainLooper());
         checkRunnable = new Runnable() {
             @Override
@@ -142,7 +141,7 @@ public class MainActivity extends Activity {
         pendingUser = "xzonebd." + (1000 + random.nextInt(9000));
         pendingEmail = copiedEmail();
         pendingPass = generateStrongPassword();
-        isAccountSaved = false; // নতুন অ্যাকাউন্টের জন্য ফ্ল্যাগ রিসেট
+        isAccountSaved = false; 
 
         String call = fillJs + "(" + JSONObject.quote(pendingName) + ","
                                    + JSONObject.quote(pendingUser) + ","
@@ -150,7 +149,7 @@ public class MainActivity extends Activity {
                                    + JSONObject.quote(pendingPass) + ")";
 
         web.evaluateJavascript(call, result -> {
-            Toast.makeText(this, "ফর্ম পূরণ করা হচ্ছে...", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Filling out the form...", Toast.LENGTH_SHORT).show();
         });
     }
 
@@ -166,9 +165,9 @@ public class MainActivity extends Activity {
         if (hasSession && !url.contains("/challenge/") && !url.contains("/checkpoint/") && !url.contains("/emailsignup/")) {
             isAccountSaved = true;
             saveToDownloadTxt(pendingEmail, pendingPass, pendingUser, pendingName);
-            Toast.makeText(this, "🎉 অ্যাকাউন্ট সফলভাবে তৈরি হয়েছে এবং সেভ হয়েছে!", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Successful! 🎉", Toast.LENGTH_LONG).show();
         } else if (url.contains("/challenge/") || url.contains("/checkpoint/")) {
-            Toast.makeText(this, "⚠️ অ্যাকাউন্ট সাসপেন্ড বা ভেরিফিকেশন চেয়েছে!", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Suspended! ⚠️", Toast.LENGTH_SHORT).show();
             pendingUser = ""; // ফাইলে আর সেভ করবে না
         }
     }
