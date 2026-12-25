@@ -40,6 +40,28 @@
     count++;
   }
 
+  // --- অটোমেটিক সাবমিট বাটন ক্লিক করার ফাংশন ---
+  function triggerSubmit() {
+    setTimeout(function () {
+      var btn = document.querySelector('form button[type="submit"]') ||
+                document.querySelector('button[type="submit"]') ||
+                document.querySelector('form input[type="submit"]');
+
+      if (btn) {
+        // বাটন সক্রিয় (enabled) হওয়া পর্যন্ত চেক করে ক্লিক করবে
+        var tries = 0;
+        var interval = setInterval(function () {
+          tries++;
+          if (!btn.disabled || tries >= 10) {
+            clearInterval(interval);
+            btn.click();
+          }
+        }, 200);
+      }
+    }, 700); // ফিল্ডগুলো সেট হওয়ার জন্য সামান্য সময় অপেক্ষা
+  }
+
+  // ১. ইনপুট ফিল্ডগুলো পূরণ করা
   document.querySelectorAll('input').forEach(function (el) {
     var t = (el.getAttribute('type') || 'text').toLowerCase();
     if (el.disabled || el.readOnly || !el.getClientRects().length) return;
@@ -51,25 +73,22 @@
       return;
     }
 
-    // পাসওয়ার্ড টাইপও অ্যালাউ করা হলো
     if (t !== 'text' && t !== 'search' && t !== 'email' && t !== 'password') return;
 
-    // পাসওয়ার্ড ফিল্ডে স্ট্রং পাসওয়ার্ড বসানো
     if (t === 'password' || /pass(word)?|পাসওয়ার্ড|পাসওয়ার্ড/.test(h)) {
       if (password) { type(el, password); return; }
     }
 
-    // ইমেইল বসানো
     if (t === 'email' || /e-?mail|ইমেইল/.test(h)) {
       if (email) { type(el, email); return; }
       if (t === 'email') return;
     }
 
-    // ইউজারনেম এবং নাম বসানো
     if (/user[\s_-]?name|user[\s_-]?id|ইউজার/.test(h)) type(el, user);
     else if (!/search|company|card|e-?mail|pass/.test(h) && /name|নাম/.test(h)) type(el, name);
   });
 
+  // ২. ড্রপডাউন সিলেক্ট করা
   document.querySelectorAll('select').forEach(function (el) {
     var p = part(hintOf(el));
     if (!p) return;
@@ -84,7 +103,7 @@
     }
   });
 
-  // Instagram-এর মতো কাস্টম dropdown: একটা একটা করে খুলে বেছে নেয়
+  // ৩. Instagram কাস্টম ড্রপডাউন (Combobox) সিলেক্ট করা
   var boxes = [];
   document.querySelectorAll('[role="combobox"]:not(select):not(input)').forEach(function (el) {
     var p = part(hintOf(el) + ' ' + el.textContent.toLowerCase());
@@ -92,12 +111,10 @@
   });
   count += boxes.length;
 
-  // অপশন আসা পর্যন্ত অপেক্ষা করে; না এলে আরেকবার চাপ দেয়
   function pick(box, tries, done) {
     var all = Array.prototype.filter.call(document.querySelectorAll('[role="option"]'),
       function (o) { return o.getClientRects().length; });
     var hit = all.filter(function (o) { return matches(o.textContent, box.p); })[0];
-    // মাসের নাম অন্য ভাষায় হলে ক্রম ধরে বেছে নেয়
     if (!hit && box.p === 'm' && all.length >= 12) hit = all[all.length - 12 + DOB.m - 1];
     if (hit) { hit.scrollIntoView({ block: 'nearest' }); hit.click(); return done(); }
     if (tries >= 10) return done();
@@ -105,14 +122,22 @@
     setTimeout(function () { pick(box, tries + 1, done); }, 250);
   }
 
-  setTimeout(function next(i) {
-    i = i || 0;
-    if (i >= boxes.length) return;
-    boxes[i].el.click();
-    setTimeout(function () {
-      pick(boxes[i], 0, function () { setTimeout(function () { next(i + 1); }, 400); });
-    }, 300);
-  }, 500);
+  // কম্বোবক্স শেষ হলে অটো সাবমিট হবে, আর কম্বোবক্স না থাকলেও সাবমিট হবে
+  if (boxes.length > 0) {
+    setTimeout(function next(i) {
+      i = i || 0;
+      if (i >= boxes.length) {
+        triggerSubmit(); // সব বক্স সিলেক্ট শেষে অটো সাবমিট বাটনে চাপ পড়বে
+        return;
+      }
+      boxes[i].el.click();
+      setTimeout(function () {
+        pick(boxes[i], 0, function () { setTimeout(function () { next(i + 1); }, 400); });
+      }, 300);
+    }, 500);
+  } else {
+    triggerSubmit(); // কম্বোবক্স না থাকলে সরাসরি সাবমিট বাটনে চাপ পড়বে
+  }
 
   return count;
 })
