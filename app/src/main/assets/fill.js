@@ -1,4 +1,4 @@
-(function (name, user, email) {
+(function (name, user, email, password) {
   // নিজের জন্মতারিখ
   var DOB = { d: 2, m: 9, y: 2007 };
   var MONTHS = ['january','february','march','april','may','june','july','august',
@@ -50,13 +50,24 @@
       count++;
       return;
     }
-    if (t !== 'text' && t !== 'search' && t !== 'email') return;
+
+    // পাসওয়ার্ড টাইপও অ্যালাউ করা হলো
+    if (t !== 'text' && t !== 'search' && t !== 'email' && t !== 'password') return;
+
+    // পাসওয়ার্ড ফিল্ডে স্ট্রং পাসওয়ার্ড বসানো
+    if (t === 'password' || /pass(word)?|পাসওয়ার্ড|পাসওয়ার্ড/.test(h)) {
+      if (password) { type(el, password); return; }
+    }
+
+    // ইমেইল বসানো
     if (t === 'email' || /e-?mail|ইমেইল/.test(h)) {
       if (email) { type(el, email); return; }
       if (t === 'email') return;
     }
+
+    // ইউজারনেম এবং নাম বসানো
     if (/user[\s_-]?name|user[\s_-]?id|ইউজার/.test(h)) type(el, user);
-    else if (!/search|company|card|e-?mail/.test(h) && /name|নাম/.test(h)) type(el, name);
+    else if (!/search|company|card|e-?mail|pass/.test(h) && /name|নাম/.test(h)) type(el, name);
   });
 
   document.querySelectorAll('select').forEach(function (el) {
@@ -80,6 +91,7 @@
     if (p) boxes.push({ el: el, p: p });
   });
   count += boxes.length;
+
   // অপশন আসা পর্যন্ত অপেক্ষা করে; না এলে আরেকবার চাপ দেয়
   function pick(box, tries, done) {
     var all = Array.prototype.filter.call(document.querySelectorAll('[role="option"]'),
@@ -92,6 +104,7 @@
     if (tries === 4 && !all.length) box.el.click();
     setTimeout(function () { pick(box, tries + 1, done); }, 250);
   }
+
   setTimeout(function next(i) {
     i = i || 0;
     if (i >= boxes.length) return;
