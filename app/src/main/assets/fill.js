@@ -1,4 +1,4 @@
-(function (name, user) {
+(function (name, user, email) {
   // নিজের জন্মতারিখ
   var DOB = { d: 2, m: 9, y: 2007 };
   var MONTHS = ['january','february','march','april','may','june','july','august',
@@ -25,7 +25,7 @@
   function matches(text, p) {
     var t = text.trim().toLowerCase();
     if (parseInt(t, 10) === DOB[p]) return true;
-    return p === 'm' && (t === MONTHS[DOB.m - 1] || t === MONTHS[DOB.m - 1].slice(0, 3));
+    return p === 'm' && (t.indexOf(MONTHS[DOB.m - 1].slice(0, 3)) === 0 || t.indexOf('সেপ্টে') === 0);
   }
   function fire(el) {
     el.dispatchEvent(new Event('input', { bubbles: true }));
@@ -50,7 +50,11 @@
       count++;
       return;
     }
-    if (t !== 'text' && t !== 'search') return;
+    if (t !== 'text' && t !== 'search' && t !== 'email') return;
+    if (t === 'email' || /e-?mail|ইমেইল/.test(h)) {
+      if (email) { type(el, email); return; }
+      if (t === 'email') return;
+    }
     if (/user[\s_-]?name|user[\s_-]?id|ইউজার/.test(h)) type(el, user);
     else if (!/search|company|card|e-?mail/.test(h) && /name|নাম/.test(h)) type(el, name);
   });
@@ -76,17 +80,26 @@
     if (p) boxes.push({ el: el, p: p });
   });
   count += boxes.length;
-  (function next(i) {
+  // অপশন আসা পর্যন্ত অপেক্ষা করে; না এলে আরেকবার চাপ দেয়
+  function pick(box, tries, done) {
+    var all = Array.prototype.filter.call(document.querySelectorAll('[role="option"]'),
+      function (o) { return o.getClientRects().length; });
+    var hit = all.filter(function (o) { return matches(o.textContent, box.p); })[0];
+    // মাসের নাম অন্য ভাষায় হলে ক্রম ধরে বেছে নেয়
+    if (!hit && box.p === 'm' && all.length >= 12) hit = all[all.length - 12 + DOB.m - 1];
+    if (hit) { hit.scrollIntoView({ block: 'nearest' }); hit.click(); return done(); }
+    if (tries >= 10) return done();
+    if (tries === 4 && !all.length) box.el.click();
+    setTimeout(function () { pick(box, tries + 1, done); }, 250);
+  }
+  setTimeout(function next(i) {
+    i = i || 0;
     if (i >= boxes.length) return;
     boxes[i].el.click();
     setTimeout(function () {
-      var options = document.querySelectorAll('[role="option"]');
-      for (var j = 0; j < options.length; j++) {
-        if (matches(options[j].textContent, boxes[i].p)) { options[j].click(); break; }
-      }
-      setTimeout(function () { next(i + 1); }, 300);
-    }, 400);
-  })(0);
+      pick(boxes[i], 0, function () { setTimeout(function () { next(i + 1); }, 400); });
+    }, 300);
+  }, 500);
 
   return count;
 })
