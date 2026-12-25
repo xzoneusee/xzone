@@ -13,7 +13,7 @@ import org.json.JSONObject;
 
 public class MainActivity extends Activity {
     // এখানে শুরুর ওয়েবসাইট বদলাতে পারবেন
-    private static final String HOME = "https://www.instagram.com/accounts/login/";
+    private static final String HOME = "https://www.instagram.com/accounts/emailsignup/";
     // এখানে নাম যোগ/বাদ দিতে পারবেন
     private static final String[] NAMES = {
         "X ZONE BD", "JAKIR", "X ZONE", "JAKIR AHMED", "XZ BD", "MR JAKIR"
@@ -79,15 +79,53 @@ public class MainActivity extends Activity {
         web.loadUrl(HOME);
     }
 
+    // স্ট্রং পাসওয়ার্ড জেনারেটর (বড় হাত, ছোট হাত, সংখ্যা ও স্পেশাল ক্যারেক্টার)
+    private String generateStrongPassword() {
+        String upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+        String lower = "abcdefghijkmnopqrstuvwxyz";
+        String digits = "23456789";
+        String special = "@#$&*!?";
+        String all = upper + lower + digits + special;
+
+        StringBuilder sb = new StringBuilder();
+        // প্রতিটি গ্রুপ থেকে অন্তত একটি করে নেওয়া নিশ্চিত করা হচ্ছে
+        sb.append(upper.charAt(random.nextInt(upper.length())));
+        sb.append(lower.charAt(random.nextInt(lower.length())));
+        sb.append(digits.charAt(random.nextInt(digits.length())));
+        sb.append(special.charAt(random.nextInt(special.length())));
+
+        // বাকি অংশ তৈরি করা (মোট ১২ ডিজিটের স্ট্রং পাসওয়ার্ড)
+        for (int i = 4; i < 12; i++) {
+            sb.append(all.charAt(random.nextInt(all.length())));
+        }
+
+        // ক্যারেক্টারগুলো এলোমেলো (Shuffle) করা
+        char[] arr = sb.toString().toCharArray();
+        for (int i = arr.length - 1; i > 0; i--) {
+            int j = random.nextInt(i + 1);
+            char temp = arr[i];
+            arr[i] = arr[j];
+            arr[j] = temp;
+        }
+        return new String(arr);
+    }
+
     private void fill() {
         String name = NAMES[random.nextInt(NAMES.length)];
         String user = "xzonebd." + (1000 + random.nextInt(9000));
-        String call = fillJs + "(" + JSONObject.quote(name) + "," + JSONObject.quote(user) + ","
-            + JSONObject.quote(copiedEmail()) + ")";
+        String pass = generateStrongPassword(); // স্ট্রং পাসওয়ার্ড জেনারেট হচ্ছে
+
+        // JS ফাংশনে পাসওয়ার্ডও (৪র্থ প্যারামিটার হিসেবে) পাঠানো হচ্ছে
+        String call = fillJs + "(" + JSONObject.quote(name) + "," 
+                                   + JSONObject.quote(user) + "," 
+                                   + JSONObject.quote(copiedEmail()) + "," 
+                                   + JSONObject.quote(pass) + ")";
+
         web.evaluateJavascript(call, result -> {
             if ("0".equals(result)) {
-                Toast.makeText(this, "নাম বা username-এর ঘর পাওয়া যায়নি",
-                    Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "ফর্মের ফিল্ডগুলো পাওয়া যায়নি", Toast.LENGTH_SHORT).show();
+            } else {
+                Toast.makeText(this, "সব তথ্য ও স্ট্রং পাসওয়ার্ড বসানো হয়েছে!", Toast.LENGTH_SHORT).show();
             }
         });
     }
