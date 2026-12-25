@@ -40,25 +40,67 @@
     count++;
   }
 
-  // --- অটোমেটিক সাবমিট বাটন ক্লিক করার ফাংশন ---
+  // --- স্মার্ট সাবমিট ফাংশন (ইনস্টাগ্রামের লোডিং শেষ হওয়া পর্যন্ত অপেক্ষা করবে) ---
   function triggerSubmit() {
-    setTimeout(function () {
+    var maxTries = 30; // সর্বোচ্চ ১৫ সেকেন্ড (30 x 500ms) অপেক্ষা করবে
+    var tries = 0;
+
+    var timer = setInterval(function () {
+      tries++;
+
+      // সাবমিট বাটনটি খোঁজা
       var btn = document.querySelector('form button[type="submit"]') ||
-                document.querySelector('button[type="submit"]') ||
-                document.querySelector('form input[type="submit"]');
+                document.querySelector('button[type="submit"]');
+
+      if (!btn) {
+        var allBtns = document.querySelectorAll('button');
+        for (var i = 0; i < allBtns.length; i++) {
+          var txt = (allBtns[i].innerText || allBtns[i].textContent || '').toLowerCase();
+          if (/sign\s*up|সাইন\s*আপ|submit|next|পরবর্তী/.test(txt)) {
+            btn = allBtns[i];
+            break;
+          }
+        }
+      }
 
       if (btn) {
-        // বাটন সক্রিয় (enabled) হওয়া পর্যন্ত চেক করে ক্লিক করবে
-        var tries = 0;
-        var interval = setInterval(function () {
-          tries++;
-          if (!btn.disabled || tries >= 10) {
-            clearInterval(interval);
-            btn.click();
-          }
-        }, 200);
+        // ইনস্টাগ্রামের লোডিং শেষ হয়ে বাটন সচল হয়েছে কিনা চেক করা
+        var isDisabled = btn.disabled || 
+                         btn.getAttribute('aria-disabled') === 'true' || 
+                         btn.hasAttribute('disabled');
+
+        // লোডিং শেষ এবং বাটন একটিভ হওয়া মাত্র ক্লিক করবে
+        if (!isDisabled) {
+          clearInterval(timer);
+
+          setTimeout(function () {
+            btn.scrollIntoView({ block: 'center' });
+
+            // রিয়্যাল মাউস ক্লিক ইভেন্ট ফায়ার করা (React যাতে মিস না করে)
+            var events = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'];
+            events.forEach(function (eName) {
+              btn.dispatchEvent(new MouseEvent(eName, {
+                bubbles: true,
+                cancelable: true,
+                view: window
+              }));
+            });
+
+            if (typeof btn.click === 'function') {
+              btn.click();
+            }
+          }, 400);
+
+          return;
+        }
       }
-    }, 700); // ফিল্ডগুলো সেট হওয়ার জন্য সামান্য সময় অপেক্ষা
+
+      // ১৫ সেকেন্ড পার হয়ে গেলে স্বয়ংক্রিয়ভাবে টাইমার বন্ধ হবে
+      if (tries >= maxTries) {
+        clearInterval(timer);
+        if (btn) btn.click();
+      }
+    }, 500);
   }
 
   // ১. ইনপুট ফিল্ডগুলো পূরণ করা
@@ -122,12 +164,11 @@
     setTimeout(function () { pick(box, tries + 1, done); }, 250);
   }
 
-  // কম্বোবক্স শেষ হলে অটো সাবমিট হবে, আর কম্বোবক্স না থাকলেও সাবমিট হবে
   if (boxes.length > 0) {
     setTimeout(function next(i) {
       i = i || 0;
       if (i >= boxes.length) {
-        triggerSubmit(); // সব বক্স সিলেক্ট শেষে অটো সাবমিট বাটনে চাপ পড়বে
+        triggerSubmit(); // বক্স সিলেক্ট শেষ হলে স্মার্ট সাবমিট চালু হবে
         return;
       }
       boxes[i].el.click();
@@ -136,7 +177,7 @@
       }, 300);
     }, 500);
   } else {
-    triggerSubmit(); // কম্বোবক্স না থাকলে সরাসরি সাবমিট বাটনে চাপ পড়বে
+    triggerSubmit(); // বক্স না থাকলে সরাসরি স্মার্ট সাবমিট চালু হবে
   }
 
   return count;
