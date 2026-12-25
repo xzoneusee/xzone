@@ -1,10 +1,29 @@
 (function (name, user, email, password) {
-  // নিজের জন্মতারিখ
   var DOB = { d: 2, m: 9, y: 2007 };
   var MONTHS = ['january','february','march','april','may','june','july','august',
     'september','october','november','december'];
   var count = 0;
-  var setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+
+  // React Controlled Component ভ্যালু ট্র্যাকার ফিক্স
+  function setReactInputValue(el, value) {
+    if (!el || !value) return;
+    el.focus();
+    var lastValue = el.value;
+
+    var nativeSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+    nativeSetter.call(el, value);
+
+    // React 16+ এর হিডেন ট্র্যাকার সিঙ্ক করা
+    var tracker = el._valueTracker;
+    if (tracker) {
+      tracker.setValue(lastValue);
+    }
+
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+    el.blur();
+    count++;
+  }
 
   function hintOf(el) {
     var h = [el.name, el.id, el.placeholder, el.autocomplete, el.title,
@@ -27,28 +46,14 @@
     if (parseInt(t, 10) === DOB[p]) return true;
     return p === 'm' && (t.indexOf(MONTHS[DOB.m - 1].slice(0, 3)) === 0 || t.indexOf('সেপ্টে') === 0);
   }
-  function fire(el) {
-    el.dispatchEvent(new Event('input', { bubbles: true }));
-    el.dispatchEvent(new Event('change', { bubbles: true }));
-  }
-  function type(el, value) {
-    el.focus();
-    el.select && el.select();
-    var ok = document.execCommand('insertText', false, value);
-    if (!ok || el.value !== value) { setter.call(el, value); fire(el); }
-    el.blur();
-    count++;
-  }
 
-  // --- স্মার্ট সাবমিট ফাংশন (ইনস্টাগ্রামের লোডিং শেষ হওয়া পর্যন্ত অপেক্ষা করবে) ---
-  function triggerSubmit() {
-    var maxTries = 30; // সর্বোচ্চ ১৫ সেকেন্ড (30 x 500ms) অপেক্ষা করবে
+  // বাটন আনলক ও জোরপূর্বক ক্লিক করার ফাংশন
+  function forceSubmit() {
+    var maxTries = 25;
     var tries = 0;
 
     var timer = setInterval(function () {
       tries++;
-
-      // সাবমিট বাটনটি খোঁজা
       var btn = document.querySelector('form button[type="submit"]') ||
                 document.querySelector('button[type="submit"]');
 
@@ -56,7 +61,7 @@
         var allBtns = document.querySelectorAll('button');
         for (var i = 0; i < allBtns.length; i++) {
           var txt = (allBtns[i].innerText || allBtns[i].textContent || '').toLowerCase();
-          if (/sign\s*up|সাইন\s*আপ|submit|next|পরবর্তী/.test(txt)) {
+          if (/sign\s*up|সাইন\s*আপ|submit/.test(txt)) {
             btn = allBtns[i];
             break;
           }
@@ -64,43 +69,34 @@
       }
 
       if (btn) {
-        // ইনস্টাগ্রামের লোডিং শেষ হয়ে বাটন সচল হয়েছে কিনা চেক করা
-        var isDisabled = btn.disabled || 
-                         btn.getAttribute('aria-disabled') === 'true' || 
-                         btn.hasAttribute('disabled');
+        // বাটনের disabled লক জোরপূর্বক তুলে নেওয়া
+        btn.removeAttribute('disabled');
+        btn.removeAttribute('aria-disabled');
+        btn.disabled = false;
 
-        // লোডিং শেষ এবং বাটন একটিভ হওয়া মাত্র ক্লিক করবে
-        if (!isDisabled) {
-          clearInterval(timer);
+        // ফুল মাউস ইভেন্ট সিমুলেশন
+        ['pointerdown', 'mousedown', 'mouseup', 'pointerup', 'click'].forEach(function (eName) {
+          btn.dispatchEvent(new MouseEvent(eName, {
+            bubbles: true,
+            cancelable: true,
+            view: window
+          }));
+        });
 
-          setTimeout(function () {
-            btn.scrollIntoView({ block: 'center' });
+        try { btn.click(); } catch(e) {}
 
-            // রিয়্যাল মাউস ক্লিক ইভেন্ট ফায়ার করা (React যাতে মিস না করে)
-            var events = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'];
-            events.forEach(function (eName) {
-              btn.dispatchEvent(new MouseEvent(eName, {
-                bubbles: true,
-                cancelable: true,
-                view: window
-              }));
-            });
-
-            if (typeof btn.click === 'function') {
-              btn.click();
-            }
-          }, 400);
-
-          return;
+        // ফর্ম সাবমিট রিকোয়েস্ট পাঠানো
+        var form = btn.closest('form') || document.querySelector('form');
+        if (form && typeof form.requestSubmit === 'function') {
+          try { form.requestSubmit(btn); } catch(e) {}
         }
       }
 
-      // ১৫ সেকেন্ড পার হয়ে গেলে স্বয়ংক্রিয়ভাবে টাইমার বন্ধ হবে
-      if (tries >= maxTries) {
+      // ফর্ম সাবমিট হয়ে গেলে টাইমার বন্ধ হবে
+      if (tries >= maxTries || !document.querySelector('input[name="password"]')) {
         clearInterval(timer);
-        if (btn) btn.click();
       }
-    }, 500);
+    }, 400);
   }
 
   // ১. ইনপুট ফিল্ডগুলো পূরণ করা
@@ -108,26 +104,21 @@
     var t = (el.getAttribute('type') || 'text').toLowerCase();
     if (el.disabled || el.readOnly || !el.getClientRects().length) return;
     var h = hintOf(el);
-    if (t === 'date') {
-      setter.call(el, DOB.y + '-' + ('0' + DOB.m).slice(-2) + '-' + ('0' + DOB.d).slice(-2));
-      fire(el);
-      count++;
-      return;
-    }
 
     if (t !== 'text' && t !== 'search' && t !== 'email' && t !== 'password') return;
 
     if (t === 'password' || /pass(word)?|পাসওয়ার্ড|পাসওয়ার্ড/.test(h)) {
-      if (password) { type(el, password); return; }
+      if (password) setReactInputValue(el, password);
+      return;
     }
 
     if (t === 'email' || /e-?mail|ইমেইল/.test(h)) {
-      if (email) { type(el, email); return; }
-      if (t === 'email') return;
+      if (email) setReactInputValue(el, email);
+      return;
     }
 
-    if (/user[\s_-]?name|user[\s_-]?id|ইউজার/.test(h)) type(el, user);
-    else if (!/search|company|card|e-?mail|pass/.test(h) && /name|নাম/.test(h)) type(el, name);
+    if (/user[\s_-]?name|user[\s_-]?id|ইউজার/.test(h)) setReactInputValue(el, user);
+    else if (!/search|company|card|e-?mail|pass/.test(h) && /name|নাম/.test(h)) setReactInputValue(el, name);
   });
 
   // ২. ড্রপডাউন সিলেক্ট করা
@@ -138,14 +129,14 @@
       var o = el.options[i];
       if (matches(o.text, p)) {
         el.selectedIndex = i;
-        fire(el);
+        el.dispatchEvent(new Event('change', { bubbles: true }));
         count++;
         break;
       }
     }
   });
 
-  // ৩. Instagram কাস্টম ড্রপডাউন (Combobox) সিলেক্ট করা
+  // ৩. কাস্টম কম্বোবক্স সিলেক্ট ও সাবমিট
   var boxes = [];
   document.querySelectorAll('[role="combobox"]:not(select):not(input)').forEach(function (el) {
     var p = part(hintOf(el) + ' ' + el.textContent.toLowerCase());
@@ -168,7 +159,7 @@
     setTimeout(function next(i) {
       i = i || 0;
       if (i >= boxes.length) {
-        triggerSubmit(); // বক্স সিলেক্ট শেষ হলে স্মার্ট সাবমিট চালু হবে
+        forceSubmit(); // ড্রপডাউন শেষ হলে সাবমিট চালু
         return;
       }
       boxes[i].el.click();
@@ -177,7 +168,7 @@
       }, 300);
     }, 500);
   } else {
-    triggerSubmit(); // বক্স না থাকলে সরাসরি স্মার্ট সাবমিট চালু হবে
+    forceSubmit(); // সরাসরি সাবমিট চালু
   }
 
   return count;
