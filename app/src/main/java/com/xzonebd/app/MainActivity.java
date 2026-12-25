@@ -12,12 +12,15 @@ import java.util.Random;
 import org.json.JSONObject;
 
 public class MainActivity extends Activity {
-    // এখানে শুরুর ওয়েবসাইট বদলাতে পারবেন
+    // সরাসরি অ্যাকাউন্ট খোলার (সাইন-আপ) ডিরেক্ট লিংক
     private static final String HOME = "https://www.instagram.com/accounts/emailsignup/";
-    // এখানে নাম যোগ/বাদ দিতে পারবেন
+
+    // এখানে নাম যোগ বা বাদ দিতে পারবেন
     private static final String[] NAMES = {
         "X ZONE BD", "JAKIR", "X ZONE", "JAKIR AHMED", "XZ BD", "MR JAKIR"
     };
+
+    // ডেক্সটপ ইউজার এজেন্ট
     private static final String PC_UA =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
         + "(KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
@@ -45,6 +48,7 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageFinished(WebView v, String url) {
+                // ডেক্সটপ ভিউর জন্য প্রস্থ ১২৮০ পিক্সেল সেট করা
                 v.evaluateJavascript(
                     "(function(){var m=document.querySelector('meta[name=viewport]');"
                     + "if(!m){m=document.createElement('meta');m.name='viewport';"
@@ -58,6 +62,7 @@ public class MainActivity extends Activity {
         root.setFitsSystemWindows(true);
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
 
+        // পেনসিল (✏️) বাটন তৈরি
         TextView pencil = new TextView(this);
         pencil.setText("✏️");
         pencil.setTextSize(24);
@@ -79,7 +84,7 @@ public class MainActivity extends Activity {
         web.loadUrl(HOME);
     }
 
-    // স্ট্রং পাসওয়ার্ড জেনারেটর (বড় হাত, ছোট হাত, সংখ্যা ও স্পেশাল ক্যারেক্টার)
+    // স্বয়ংক্রিয় ১২ ক্যারেক্টারের স্ট্রং পাসওয়ার্ড জেনারেটর
     private String generateStrongPassword() {
         String upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
         String lower = "abcdefghijkmnopqrstuvwxyz";
@@ -88,18 +93,18 @@ public class MainActivity extends Activity {
         String all = upper + lower + digits + special;
 
         StringBuilder sb = new StringBuilder();
-        // প্রতিটি গ্রুপ থেকে অন্তত একটি করে নেওয়া নিশ্চিত করা হচ্ছে
+        // প্রতিটি টাইপ থেকে অন্তত ১টি অক্ষর নেওয়া নিশ্চিত করা
         sb.append(upper.charAt(random.nextInt(upper.length())));
         sb.append(lower.charAt(random.nextInt(lower.length())));
         sb.append(digits.charAt(random.nextInt(digits.length())));
         sb.append(special.charAt(random.nextInt(special.length())));
 
-        // বাকি অংশ তৈরি করা (মোট ১২ ডিজিটের স্ট্রং পাসওয়ার্ড)
+        // বাকি অংশ র‍্যান্ডমলি পূরণ করা
         for (int i = 4; i < 12; i++) {
             sb.append(all.charAt(random.nextInt(all.length())));
         }
 
-        // ক্যারেক্টারগুলো এলোমেলো (Shuffle) করা
+        // ক্যারেক্টারগুলো ওলটপালট (shuffle) করা
         char[] arr = sb.toString().toCharArray();
         for (int i = arr.length - 1; i > 0; i--) {
             int j = random.nextInt(i + 1);
@@ -110,27 +115,28 @@ public class MainActivity extends Activity {
         return new String(arr);
     }
 
+    // অটো-ফিল ফাংশন
     private void fill() {
         String name = NAMES[random.nextInt(NAMES.length)];
         String user = "xzonebd." + (1000 + random.nextInt(9000));
-        String pass = generateStrongPassword(); // স্ট্রং পাসওয়ার্ড জেনারেট হচ্ছে
+        String pass = generateStrongPassword();
 
-        // JS ফাংশনে পাসওয়ার্ডও (৪র্থ প্যারামিটার হিসেবে) পাঠানো হচ্ছে
-        String call = fillJs + "(" + JSONObject.quote(name) + "," 
-                                   + JSONObject.quote(user) + "," 
-                                   + JSONObject.quote(copiedEmail()) + "," 
+        // fill.js-এ নাম, ইউজারনেম, ইমেইল ও স্ট্রং পাসওয়ার্ড পাঠানো হচ্ছে
+        String call = fillJs + "(" + JSONObject.quote(name) + ","
+                                   + JSONObject.quote(user) + ","
+                                   + JSONObject.quote(copiedEmail()) + ","
                                    + JSONObject.quote(pass) + ")";
 
         web.evaluateJavascript(call, result -> {
             if ("0".equals(result)) {
-                Toast.makeText(this, "ফর্মের ফিল্ডগুলো পাওয়া যায়নি", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "ফর্মের ফিল্ড পাওয়া যায়নি", Toast.LENGTH_SHORT).show();
             } else {
-                Toast.makeText(this, "সব তথ্য ও স্ট্রং পাসওয়ার্ড বসানো হয়েছে!", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "তথ্য ও পাসওয়ার্ড বসেছে এবং সাবমিট হচ্ছে...", Toast.LENGTH_SHORT).show();
             }
         });
     }
 
-    // কপি করা লেখায় ইমেইল থাকলে সেটা ফেরত দেয়
+    // ক্লিপবোর্ডে কপি করা ইমেইল থাকলে তা নিয়ে নেয়
     private String copiedEmail() {
         android.content.ClipboardManager cm =
             (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
@@ -142,6 +148,7 @@ public class MainActivity extends Activity {
         return m.find() ? m.group() : "";
     }
 
+    // পূর্বের ক্যাশ ও কুকিজ ক্লিয়ার করা
     private void clearAll() {
         CookieManager.getInstance().removeAllCookies(null);
         CookieManager.getInstance().flush();
@@ -151,6 +158,7 @@ public class MainActivity extends Activity {
         web.clearHistory();
     }
 
+    // Assets ফোল্ডার থেকে ফাইল পড়ার ফাংশন
     private String readAsset(String file) {
         try (InputStream in = getAssets().open(file)) {
             java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
